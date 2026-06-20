@@ -6,6 +6,7 @@ DATA_DIR="${PERSISTENT_DIR:-/data}"
 MANIFEST="$DATA_DIR/installed.manifest"
 
 mkdir -p "$DATA_DIR/apt-cache"
+chmod 711 "$DATA_DIR"
 chown -R _apt:root "$DATA_DIR/apt-cache"
 
 log() { printf '[entrypoint] %s\n' "$*"; }

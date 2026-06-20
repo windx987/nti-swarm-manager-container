@@ -6,9 +6,6 @@ ENV PERSISTENT_DIR="/root"
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=en_US.UTF-8 LANGUAGE=en_US:en LC_ALL=en_US.UTF-8
 
-# Thai mirror + official fallback
-RUN sed -i 's|URIs: http://archive.ubuntu.com/ubuntu/|URIs: http://mirror.kku.ac.th/ubuntu/ http://archive.ubuntu.com/ubuntu/|g' /etc/apt/sources.list.d/ubuntu.sources || true
-
 # System packages (CUDA/PyTorch already in the base)
 RUN apt-get update && apt-get install -y --no-install-recommends \
 	iputils-ping iproute2 net-tools dnsutils traceroute nmap \
@@ -35,15 +32,11 @@ ENV CONDA_PKGS_DIRS="/root/miniconda3/pkgs"
 # Baseline: manual packages after baked installs (so the hook records only user additions)
 RUN apt-mark showmanual | sort > /usr/local/etc/pkg-baseline.txt
 
-# apt persistence hooks (runtime only; placed after build installs)
-# 01: .deb cache -> PVC
-RUN printf "Dir::Cache::Archives \"${PERSISTENT_DIR}/apt-cache\";\n" > /etc/apt/apt.conf.d/01-persistent-cache
-# 02: keep downloaded .debs
-RUN printf 'Binary::apt::APT::Keep-Downloaded-Packages "true";\n' > /etc/apt/apt.conf.d/02-keep-debs
-# 03: record user-added packages (current manual minus baseline)
-RUN printf "DPkg::Post-Invoke { \"apt-mark showmanual | sort > /tmp/_pkg.now && comm -23 /tmp/_pkg.now /usr/local/etc/pkg-baseline.txt > ${PERSISTENT_DIR}/installed.manifest.new && mv ${PERSISTENT_DIR}/installed.manifest.new ${PERSISTENT_DIR}/installed.manifest; rm -f /tmp/_pkg.now\" };\n" > /etc/apt/apt.conf.d/03-manifest-hook
-# 04: download as root (cache is under /root 700; _apt can't traverse it)
-RUN printf 'APT::Sandbox::User "root";\n' > /etc/apt/apt.conf.d/04-no-sandbox
+# ---- Persistence: redirect apt cache, keep .debs, auto-record manifest ----
+RUN mkdir -p ${PERSISTENT_DIR}/apt-cache && \
+	echo "Dir::Cache::Archives \"${PERSISTENT_DIR}/apt-cache\";" > /etc/apt/apt.conf.d/persistent-cache && \
+	echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-debs && \
+	echo "DPkg::Post-Invoke { \"apt-mark showmanual | sort > /tmp/_pkg.now && comm -23 /tmp/_pkg.now /usr/local/etc/pkg-baseline.txt > ${PERSISTENT_DIR}/installed.manifest.new && mv ${PERSISTENT_DIR}/installed.manifest.new ${PERSISTENT_DIR}/installed.manifest; rm -f /tmp/_pkg.now\" };" > /etc/apt/apt.conf.d/manifest-hook
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
