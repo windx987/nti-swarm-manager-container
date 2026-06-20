@@ -56,7 +56,9 @@ an atomic move-aside → symlink → cleanup so a failure restores the original.
 
 ### 3. Python via Miniconda (baked); Node via nvm (runtime)
 - **Miniconda** — baked at `/opt/conda` (Python 3.13), on the **conda-forge**
-  channel (Anaconda's `defaults` requires a ToS). `python`/`conda` are on PATH;
+  channel (Anaconda's `defaults` requires a ToS). The entrypoint wires
+  `PATH`, `CONDA_ENVS_PATH`, and `CONDA_PKGS_DIRS` into the persistent
+  `.bashrc` so they survive the swarm-manager wrapper's env reset.
   `conda activate` works (hook wired into `.bashrc`). User envs + pkg cache are
   redirected to `/root/miniconda3/{envs,pkgs}` so they persist.
 - **nvm/Node** — not pre-installed; install at runtime, persists under `/root/.nvm`.
@@ -188,9 +190,11 @@ symlinks, manifest baseline-diff (lean + baked excluded), Oh My Posh.
   containers** instead. (mongodb installs via apt fine; its repo/keyring persist.)
 - **`persist_path` only handles regular files/dirs**, symlinks-as-source are
   skipped, and `/etc` symlinks can occasionally confuse dpkg conffiles.
-- **The swarm-manager wrapper coexistence** (`.bashrc` symlink vs the wrapper's
-  `sed` rewrite each boot) is the one path not covered by the local test —
-  verify on your first real deploy.
+- **The swarm-manager wrapper resets `PATH` and env vars** each boot. The
+  entrypoint wires `PATH` (conda, CUDA), `CONDA_ENVS_PATH`, `CONDA_PKGS_DIRS`,
+  and `LD_LIBRARY_PATH` into the persistent `.bashrc` so they survive. The
+  manifest hook uses `LC_ALL=C sort` to avoid locale mismatch between build and
+  runtime.
 - **`.deb` cache grows** over time; `apt-get autoclean` if disk matters.
 - **First start is slow (~20–40s)** — the entrypoint runs `apt-get update`, which
   times out on an unreachable deadsnakes PPA baked into the runpod base. Strip that

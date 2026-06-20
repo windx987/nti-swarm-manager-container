@@ -60,6 +60,9 @@ Key files: `Dockerfile`, `entrypoint.sh`, `test.sh`, `README.md`.
 | `CondaToSNonInteractiveError` on `conda create` | Anaconda's `defaults` channels now require ToS acceptance | switched to **conda-forge** via `conda config --system` (system condarc) |
 | manifest listed the whole base image | `apt-mark showmanual` included baked packages | baseline-diff (`comm -23` vs build-time snapshot) |
 | `verify` reported `sl` missing right after start | `docker ps` "Up" ≠ entrypoint done; restore was still running | wait ~30s after start (or strip the slow deadsnakes PPA) |
+| `comm: file 2 is not in sorted order` on manifest | build-time `sort` used `en_US.UTF-8`, runtime used `C.UTF-8` (swarm wrapper resets locale) | `LC_ALL=C sort` in Dockerfile baseline and manifest hook |
+| conda env lost after recreate | swarm wrapper clears `CONDA_ENVS_PATH` → env created at `/opt/conda/envs` (not on PVC) | export `CONDA_ENVS_PATH` and `CONDA_PKGS_DIRS` in persistent `.bashrc` |
+| `conda` not found in SSH sessions | swarm wrapper resets `PATH`, dropping `/opt/conda/bin` | export full `PATH` (incl. conda + CUDA) in persistent `.bashrc` |
 
 ---
 
