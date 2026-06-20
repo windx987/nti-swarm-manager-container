@@ -19,6 +19,7 @@ section(){ printf "\n== %s ==\n" "$*"; }
 FAILS=0
 
 load_nvm(){ [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1 || true; }
+load_conda(){ export PATH="/opt/conda/bin:$PATH"; export CONDA_ENVS_PATH="/root/miniconda3/envs"; export CONDA_PKGS_DIRS="/root/miniconda3/pkgs"; [ -f /opt/conda/etc/profile.d/conda.sh ] && . /opt/conda/etc/profile.d/conda.sh >/dev/null 2>&1 || true; }
 
 case "${1:-}" in
 
@@ -46,6 +47,7 @@ setup)
   echo "persist-test-$$-$(date -u +%Y%m%dT%H%M%SZ)" > "$MARKER_FILE"
   ok "wrote $MARKER_FILE: $(cat "$MARKER_FILE")"
   section "4. conda: create env '$CONDA_ENV' (py3.13) + install uv in it"
+  load_conda
   if command -v conda >/dev/null 2>&1; then
     conda create -y -n "$CONDA_ENV" python=3.13 >/dev/null 2>&1
     conda run -n "$CONDA_ENV" python -m pip install --quiet uv >/dev/null 2>&1
@@ -113,6 +115,7 @@ verify)
   grep -q "oh-my-posh init bash" /root/.bashrc 2>/dev/null && ok "eval wired into .bashrc" || fail "eval not in .bashrc"
 
   section "7. conda env '$CONDA_ENV' + uv persisted"
+  load_conda
   if [ -d "/root/miniconda3/envs/$CONDA_ENV" ] && conda run -n "$CONDA_ENV" uv --version >/dev/null 2>&1; then
     ok "env + uv survived: $(conda run -n "$CONDA_ENV" uv --version 2>&1 | head -1)"
   else

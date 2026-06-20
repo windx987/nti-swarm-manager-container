@@ -30,13 +30,13 @@ ENV CONDA_PKGS_DIRS="/root/miniconda3/pkgs"
 # (nvm/Node not pre-installed — install at runtime; persists under /root/.nvm)
 
 # Baseline: manual packages after baked installs (so the hook records only user additions)
-RUN apt-mark showmanual | sort > /usr/local/etc/pkg-baseline.txt
+RUN apt-mark showmanual | LC_ALL=C sort > /usr/local/etc/pkg-baseline.txt
 
 # ---- Persistence: redirect apt cache, keep .debs, auto-record manifest ----
 RUN mkdir -p ${PERSISTENT_DIR}/apt-cache && \
 	echo "Dir::Cache::Archives \"${PERSISTENT_DIR}/apt-cache\";" > /etc/apt/apt.conf.d/persistent-cache && \
 	echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-debs && \
-	echo "DPkg::Post-Invoke { \"apt-mark showmanual | sort > /tmp/_pkg.now && comm -23 /tmp/_pkg.now /usr/local/etc/pkg-baseline.txt > ${PERSISTENT_DIR}/installed.manifest.new && mv ${PERSISTENT_DIR}/installed.manifest.new ${PERSISTENT_DIR}/installed.manifest; rm -f /tmp/_pkg.now\" };" > /etc/apt/apt.conf.d/manifest-hook
+	echo "DPkg::Post-Invoke { \"apt-mark showmanual | LC_ALL=C sort > /tmp/_pkg.now && comm -23 /tmp/_pkg.now /usr/local/etc/pkg-baseline.txt > ${PERSISTENT_DIR}/installed.manifest.new && mv ${PERSISTENT_DIR}/installed.manifest.new ${PERSISTENT_DIR}/installed.manifest; rm -f /tmp/_pkg.now\" };" > /etc/apt/apt.conf.d/manifest-hook
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

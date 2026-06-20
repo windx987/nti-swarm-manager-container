@@ -78,8 +78,10 @@ if [ ! -f "$PVC_BASHRC" ]; then
 		cp /etc/skel/.bashrc "$PVC_BASHRC"
 	fi
 	# Re-add ENV PATHs so they survive the wrapper's .bashrc rewrite
-	echo 'export PATH="/usr/local/cuda/bin:$PATH"' >> "$PVC_BASHRC"
+	echo 'export PATH="/opt/conda/bin:/usr/local/cuda/bin:$PATH"' >> "$PVC_BASHRC"
 	echo 'export LD_LIBRARY_PATH="/usr/local/cuda/lib64:$LD_LIBRARY_PATH"' >> "$PVC_BASHRC"
+	echo 'export CONDA_ENVS_PATH="/root/miniconda3/envs"' >> "$PVC_BASHRC"
+	echo 'export CONDA_PKGS_DIRS="/root/miniconda3/pkgs"' >> "$PVC_BASHRC"
 fi
 rm -f /root/.bashrc
 ln -s "$PVC_BASHRC" /root/.bashrc
@@ -120,7 +122,7 @@ else
 fi
 
 # Refresh manifest (user additions only)
-{ apt-mark showmanual | sort > /tmp/_ent.now 2>/dev/null \
+{ apt-mark showmanual | LC_ALL=C sort > /tmp/_ent.now 2>/dev/null \
     && comm -23 /tmp/_ent.now /usr/local/etc/pkg-baseline.txt > "$MANIFEST.new" 2>/dev/null \
     && mv "$MANIFEST.new" "$MANIFEST"; rm -f /tmp/_ent.now; } || true
 
