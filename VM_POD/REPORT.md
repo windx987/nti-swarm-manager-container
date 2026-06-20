@@ -55,7 +55,7 @@ Key files: `Dockerfile`, `entrypoint.sh`, `test.sh`, `README.md`.
 | Issue | Root cause | Fix |
 |---|---|---|
 | `brew` source-build failures (in the earlier `EXAMPLE/` approach) | non-default brew prefix → no bottles | switched to this apt-based approach; default prefix if using brew |
-| `_apt` sandbox warning on the apt cache | `/root` is `700`, `_apt` can't traverse it | `APT::Sandbox::User "root"` (hook `04`) |
+| `_apt` sandbox warning on the apt cache | `/root` is `700`, `_apt` can't traverse it | `chmod 711 /root` in entrypoint + `chown _apt:root` on the cache dir |
 | nvm/node lost on recreate | `NVM_DIR` was `/usr/local/nvm` (off the volume) | install at runtime → defaults to `/root/.nvm` |
 | `CondaToSNonInteractiveError` on `conda create` | Anaconda's `defaults` channels now require ToS acceptance | switched to **conda-forge** via `conda config --system` (system condarc) |
 | manifest listed the whole base image | `apt-mark showmanual` included baked packages | baseline-diff (`comm -23` vs build-time snapshot) |
@@ -85,27 +85,27 @@ built-in test:
 
 ```bash
 # 1. fresh volume + container
-docker volume create vm-pod-root
-docker run -d --name vm-pod-test -v vm-pod-root:/root vm-pod:test
+docker volume create vm-pvc
+docker run -d --name vm-pod -v vm-pvc:/root vm-pod:test
 
 # 2. put the test script on the volume (survives recreate) + run SETUP
-docker cp test.sh vm-pod-test:/root/test.sh
-docker exec vm-pod-test chmod +x /root/test.sh
-docker exec -e MARKER_NVM_VERSION=20 vm-pod-test /root/test.sh setup
+docker cp test.sh vm-pod:/root/test.sh
+docker exec vm-pod chmod +x /root/test.sh
+docker exec -e MARKER_NVM_VERSION=20 vm-pod /root/test.sh setup
 
 # 3. RECREATE: remove the container, start a new one with the SAME volume
-docker rm -f vm-pod-test
-docker run -d --name vm-pod-test -v vm-pod-root:/root vm-pod:test
+docker rm -f vm-pod
+docker run -d --name vm-pod -v vm-pvc:/root vm-pod:test
 
 # 4. wait for the entrypoint to finish (~30s; it restores packages), then VERIFY
 sleep 30
-docker exec -e MARKER_NVM_VERSION=20 vm-pod-test /root/test.sh verify
+docker exec -e MARKER_NVM_VERSION=20 vm-pod /root/test.sh verify
 # expect: === ALL CHECKS PASSED ===
 ```
 
 Cleanup when done:
 ```bash
-docker rm -f vm-pod-test && docker volume rm vm-pod-root
+docker rm -f vm-pod && docker volume rm vm-pvc
 ```
 
 ### 5.3 Deploy in swarm-manager

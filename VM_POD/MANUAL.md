@@ -30,9 +30,9 @@ with the failure count, so you can script around it (`./test.sh verify && echo g
 Put the script on the volume (so it survives too), then run setup:
 
 ```bash
-docker cp test.sh vm-pod-test:/root/test.sh
-docker exec vm-pod-test chmod +x /root/test.sh
-docker exec -e MARKER_NVM_VERSION=20 vm-pod-test /root/test.sh setup
+docker cp test.sh vm-pod:/root/test.sh
+docker exec vm-pod chmod +x /root/test.sh
+docker exec -e MARKER_NVM_VERSION=20 vm-pod /root/test.sh setup
 ```
 
 What setup does, section by section:
@@ -73,8 +73,8 @@ Remove the container and start a **new one with the same volume** — this is wh
 swarm-manager does on recreate:
 
 ```bash
-docker rm -f vm-pod-test
-docker run -d --name vm-pod-test -v vm-pod-root:/root vm-pod:test
+docker rm -f vm-pod
+docker run -d --name vm-pod -v vm-pvc:/root vm-pod:test
 sleep 30    # IMPORTANT: let the entrypoint finish (it restores packages)
 ```
 
@@ -87,7 +87,7 @@ sleep 30    # IMPORTANT: let the entrypoint finish (it restores packages)
 ## Phase 3 — `verify` (after recreate)
 
 ```bash
-docker exec -e MARKER_NVM_VERSION=20 vm-pod-test /root/test.sh verify
+docker exec -e MARKER_NVM_VERSION=20 vm-pod /root/test.sh verify
 ```
 
 It re-checks every marker from setup, plus the always-on mechanisms:
@@ -152,8 +152,8 @@ restore output.)
 ## Cleanup
 
 ```bash
-docker rm -f vm-pod-test
-docker volume rm vm-pod-root
+docker rm -f vm-pod
+docker volume rm vm-pvc
 ```
 
 ---
@@ -163,7 +163,7 @@ docker volume rm vm-pod-root
 Override the markers via env vars (e.g., a different apt package or node version):
 
 ```bash
-docker exec -e MARKER_PKG=cowsay -e MARKER_NVM_VERSION=22 vm-pod-test /root/test.sh setup
+docker exec -e MARKER_PKG=cowsay -e MARKER_NVM_VERSION=22 vm-pod /root/test.sh setup
 ```
 
 | Var | Default | Purpose |

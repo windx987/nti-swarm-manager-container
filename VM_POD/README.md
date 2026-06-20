@@ -35,14 +35,15 @@ four mechanisms:
 ```
 
 ### 1. apt packages survive recreation (manifest + cache)
-Four apt hooks (`/etc/apt/apt.conf.d/0[1-4]-*`, baked at build):
-- **01** redirects the `.deb` cache to `/root/apt-cache` (on the volume).
-- **02** keeps downloaded `.debs`.
-- **03** records **only user-added packages** to `/root/installed.manifest`
+Three apt hooks (`/etc/apt/apt.conf.d/*`, baked at build):
+- **persistent-cache** redirects the `.deb` cache to `/root/apt-cache` (on the volume).
+- **keep-debs** keeps downloaded `.debs`.
+- **manifest-hook** records **only user-added packages** to `/root/installed.manifest`
   (current `apt-mark showmanual` **minus a build-time baseline**, so baked
   packages aren't listed).
-- **04** runs apt downloads as root (`APT::Sandbox::User "root"`) so the cache
-  under `/root` (mode 700) works without `_apt` sandbox warnings.
+
+The entrypoint runs `chmod 711 /root` so the `_apt` user can traverse into
+`/root/apt-cache` without disabling the apt sandbox.
 
 On each container start, the entrypoint reinstalls any manifest package missing
 from the fresh writable layer — **from the cached `.debs`, no re-download.**
@@ -181,10 +182,10 @@ symlinks, manifest baseline-diff (lean + baked excluded), Oh My Posh.
 - **Volume beats image on first seed.** `persist_path` copies the image's content
   into the volume only when the volume is fresh; afterwards the **volume's copy
   wins** — image updates to those paths don't propagate.
-- **`/root` is `700`**, so non-root daemons can't read persisted system paths.
-  This is why databases that refuse root (postgres, mysql) aren't auto-started
-  in-pod — run them as **separate containers** instead. (mongodb installs via
-  apt fine; its repo/keyring persist.)
+- **`/root` is `711`** (entrypoint sets this for `_apt` traversal), so non-root
+  daemons can traverse but not list `/root`. Databases that refuse root
+  (postgres, mysql) aren't auto-started in-pod — run them as **separate
+  containers** instead. (mongodb installs via apt fine; its repo/keyring persist.)
 - **`persist_path` only handles regular files/dirs**, symlinks-as-source are
   skipped, and `/etc` symlinks can occasionally confuse dpkg conffiles.
 - **The swarm-manager wrapper coexistence** (`.bashrc` symlink vs the wrapper's
